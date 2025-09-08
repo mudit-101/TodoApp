@@ -1,4 +1,4 @@
-import { useContext, useMemo, lazy, Suspense, useEffect } from "react";
+import { useContext, useMemo, lazy, Suspense, useEffect, useState } from "react";
 import {
   AddButton,
   GreetingHeader,
@@ -23,13 +23,21 @@ import { useNavigate } from "react-router-dom";
 import { AnimatedGreeting } from "../components/AnimatedGreeting";
 import { showToast } from "../utils";
 
+// Lazy load task list
 const TasksList = lazy(() =>
   import("../components/tasks/TasksList").then((module) => ({ default: module.TasksList })),
 );
 
+// ✅ New filter type
+type FilterType = "ALL" | "TODAY" | "WEEK" | "CUSTOM";
+
 const Home = () => {
   const { user, setUser } = useContext(UserContext);
   const { tasks, emojisStyle, settings, name } = user;
+
+  const [filter, setFilter] = useState<FilterType>("ALL");
+  const [customRange, setCustomRange] = useState<{ start: Date; end: Date } | null>(null);
+  const [filteredTasks, setFilteredTasks] = useState(tasks);
 
   const isOnline = useOnlineStatus();
   const n = useNavigate();
@@ -39,13 +47,42 @@ const Home = () => {
     document.title = "Todo App";
   }, []);
 
-  // Calculate these values only when tasks change
+  // 🔹 Filter tasks whenever filter or tasks change
+  useEffect(() => {
+    const today = new Date();
+    let newTasks = tasks;
+
+    if (filter === "TODAY") {
+      newTasks = tasks.filter(
+        (t) => t.deadline && new Date(t.deadline).toDateString() === today.toDateString(),
+      );
+    } else if (filter === "WEEK") {
+      const weekFromNow = new Date();
+      weekFromNow.setDate(today.getDate() + 7);
+      newTasks = tasks.filter((t) => {
+        if (!t.deadline) return false;
+        const d = new Date(t.deadline);
+        return d >= today && d <= weekFromNow;
+      });
+    } else if (filter === "CUSTOM" && customRange) {
+      newTasks = tasks.filter((t) => {
+        if (!t.deadline) return false;
+        const d = new Date(t.deadline);
+        return d >= customRange.start && d <= customRange.end;
+      });
+    }
+
+    setFilteredTasks(newTasks);
+  }, [filter, customRange, tasks]);
+
+  // 🔹 Task statistics (based on filtered tasks)
   const taskStats = useMemo(() => {
-    const completedCount = tasks.filter((task) => task.done).length;
-    const completedPercentage = tasks.length > 0 ? (completedCount / tasks.length) * 100 : 0;
+    const completedCount = filteredTasks.filter((task) => task.done).length;
+    const completedPercentage =
+      filteredTasks.length > 0 ? (completedCount / filteredTasks.length) * 100 : 0;
 
     const today = new Date().setHours(0, 0, 0, 0);
-    const dueTodayTasks = tasks.filter((task) => {
+    const dueTodayTasks = filteredTasks.filter((task) => {
       if (task.deadline) {
         const taskDeadline = new Date(task.deadline).setHours(0, 0, 0, 0);
         return taskDeadline === today && !task.done;
@@ -53,17 +90,14 @@ const Home = () => {
       return false;
     });
 
-    const taskNamesDueToday = dueTodayTasks.map((task) => task.name);
-
     return {
       completedTasksCount: completedCount,
       completedTaskPercentage: completedPercentage,
       tasksWithDeadlineTodayCount: dueTodayTasks.length,
-      tasksDueTodayNames: taskNamesDueToday,
+      tasksDueTodayNames: dueTodayTasks.map((t) => t.name),
     };
-  }, [tasks]);
+  }, [filteredTasks]);
 
-  // Memoize time-based greeting
   const timeGreeting = useMemo(() => {
     const currentHour = new Date().getHours();
     if (currentHour < 12 && currentHour >= 5) {
@@ -75,7 +109,6 @@ const Home = () => {
     }
   }, []);
 
-  // Memoize task completion text
   const taskCompletionText = useMemo(() => {
     const percentage = taskStats.completedTaskPercentage;
     switch (true) {
@@ -117,12 +150,61 @@ const Home = () => {
 
       <AnimatedGreeting />
 
+      {/* 🔹 Filter Section */}
+      <div style={{ marginTop: "1rem", marginBottom: "1rem", display: "flex", gap: "12px" }}>
+        <Button
+          variant={filter === "ALL" ? "contained" : "outlined"}
+          onClick={() => setFilter("ALL")}
+        >
+          All
+        </Button>
+        <Button
+          variant={filter === "TODAY" ? "contained" : "outlined"}
+          onClick={() => setFilter("TODAY")}
+        >
+          Today
+        </Button>
+        <Button
+          variant={filter === "WEEK" ? "contained" : "outlined"}
+          onClick={() => setFilter("WEEK")}
+        >
+          This Week
+        </Button>
+
+        {/* Custom Date Range */}
+        <input
+          type="date"
+          onChange={(e) =>
+            setCustomRange((prev) => ({
+              start: new Date(e.target.value),
+              end: prev?.end ?? new Date(),
+            }))
+          }
+        />
+        <input
+          type="date"
+          onChange={(e) =>
+            setCustomRange((prev) => ({
+              start: prev?.start ?? new Date(),
+              end: new Date(e.target.value),
+            }))
+          }
+        />
+        <Button
+          variant={filter === "CUSTOM" ? "contained" : "outlined"}
+          onClick={() => setFilter("CUSTOM")}
+        >
+          Apply
+        </Button>
+      </div>
+
       {!isOnline && (
         <Offline>
           <WifiOff /> You're offline but you can use the app!
         </Offline>
       )}
-      {tasks.length > 0 && settings.showProgressBar && (
+
+      {filteredTasks.length > 0 && settings.showProgressBar && (
         <TasksCountContainer>
           <TasksCount glow={settings.enableGlow}>
             <TaskCountClose
@@ -170,8 +252,8 @@ const Home = () => {
             <TaskCountTextContainer>
               <TaskCountHeader>
                 {taskStats.completedTasksCount === 0
-                  ? `You have ${tasks.length} task${tasks.length > 1 ? "s" : ""} to complete.`
-                  : `You've completed ${taskStats.completedTasksCount} out of ${tasks.length} tasks.`}
+                  ? `You have ${filteredTasks.length} task${filteredTasks.length > 1 ? "s" : ""} to complete.`
+                  : `You've completed ${taskStats.completedTasksCount} out of ${filteredTasks.length} tasks.`}
               </TaskCountHeader>
               <TaskCompletionText>{taskCompletionText}</TaskCompletionText>
               {taskStats.tasksWithDeadlineTodayCount > 0 && (
@@ -194,6 +276,7 @@ const Home = () => {
           </TasksCount>
         </TasksCountContainer>
       )}
+
       <Suspense
         fallback={
           <Box display="flex" justifyContent="center" alignItems="center">
@@ -201,8 +284,10 @@ const Home = () => {
           </Box>
         }
       >
-        <TasksList />
+        {/* ✅ Pass filtered tasks instead of all tasks */}
+        <TasksList tasks={filteredTasks} />
       </Suspense>
+
       {!isMobile && (
         <Tooltip title={tasks.length > 0 ? "Add New Task" : "Add Task"} placement="left">
           <AddButton
