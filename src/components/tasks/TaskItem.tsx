@@ -29,6 +29,7 @@ import { UserContext } from "../../contexts/UserContext";
 import { TaskContext } from "../../contexts/TaskContext";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { priorityConfig } from "../../constants/priorityConfig"; // ✅ added
 
 interface TaskItemProps {
   task: Task;
@@ -48,6 +49,7 @@ interface TaskItemProps {
   blur?: boolean;
   textHighlighter?: (text: string) => React.ReactNode;
 }
+
 /**
  * A reusable task component that displays task information with configurable features.
  * used across different views (TasksList, Share, ShareDialog) with consistent styling but varied behavior.
@@ -164,6 +166,38 @@ export const TaskItem = memo(
               <PushPinRounded fontSize="small" /> &nbsp; Pinned
             </Pinned>
           )}
+
+          {/* ✅ Priority label */}
+          {task.priority && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                marginBottom: "4px",
+              }}
+            >
+              <span
+                style={{
+                  width: "10px",
+                  height: "10px",
+                  borderRadius: "50%",
+                  backgroundColor: priorityConfig[task.priority].color,
+                  display: "inline-block",
+                  marginRight: "6px",
+                }}
+              />
+              <span
+                style={{
+                  fontWeight: 600,
+                  color: priorityConfig[task.priority].color,
+                  fontSize: "0.85rem",
+                }}
+              >
+                {priorityConfig[task.priority].label}
+              </span>
+            </div>
+          )}
+
           <TaskHeader>
             <TaskName done={task.done}>{textHighlighter(task.name)}</TaskName>
             <Tooltip

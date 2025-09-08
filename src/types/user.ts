@@ -1,5 +1,5 @@
 import type { EmojiStyle } from "emoji-picker-react";
-
+import type { Priority } from "../constants/priorityConfig";
 /**
  * Represents a universally unique identifier.
  */
@@ -57,6 +57,7 @@ export interface Task {
    * Optional numeric position for drag-and-drop (for p2p sync)
    */
   position?: number;
+  priority?: Priority;
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   RadioButtonChecked,
   MoreVert,
   MoveUpRounded,
+  Edit, // <-- Import Edit icon
 } from "@mui/icons-material";
 import {
   Box,
@@ -80,6 +81,7 @@ const TaskMenuButton = memo(
 /**
  * Component to display a list of tasks.
  */
+
 export const TasksList: React.FC = () => {
   const { user, setUser } = useContext(UserContext);
   const {
@@ -149,10 +151,12 @@ export const TasksList: React.FC = () => {
       top: event.clientY,
       left: event.clientX,
     });
+  };
 
-    // if (!isMobile && !expandedTasks.includes(taskId)) {
-    //   toggleShowMore(taskId);
-    // }
+  // Handler for editing a task
+  const handleEditTask = (taskId: UUID) => {
+    setSelectedTaskId(taskId);
+    setEditModalOpen(true);
   };
 
   // focus search input on ctrl + /
@@ -596,10 +600,21 @@ export const TasksList: React.FC = () => {
                       handleClick(e as unknown as React.MouseEvent<HTMLElement>, task.id);
                     }}
                     actions={
-                      <TaskMenuButton
-                        task={task}
-                        onClick={(event) => handleClick(event, task.id)}
-                      />
+                      <Box sx={{ display: "flex", alignItems: "center" }}>
+                        <TaskMenuButton
+                          task={task}
+                          onClick={(event) => handleClick(event, task.id)}
+                        />
+                        <Tooltip title="Edit Task">
+                          <IconButton
+                            size="small"
+                            onClick={() => handleEditTask(task.id)}
+                            sx={{ ml: 1 }}
+                          >
+                            <Edit fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </Box>
                     }
                     blur={selectedTaskId !== task.id && open && !isMobile}
                   />
@@ -623,12 +638,25 @@ export const TasksList: React.FC = () => {
                     }}
                     blur={false}
                     actions={
-                      <TaskMenuButton
-                        task={orderedTasks.find((t) => t.id === activeDragId)!}
-                        onClick={(event) =>
-                          handleClick(event, orderedTasks.find((t) => t.id === activeDragId)!.id)
-                        }
-                      />
+                      <Box sx={{ display: "flex", alignItems: "center" }}>
+                        <TaskMenuButton
+                          task={orderedTasks.find((t) => t.id === activeDragId)!}
+                          onClick={(event) =>
+                            handleClick(event, orderedTasks.find((t) => t.id === activeDragId)!.id)
+                          }
+                        />
+                        <Tooltip title="Edit Task">
+                          <IconButton
+                            size="small"
+                            onClick={() =>
+                              handleEditTask(orderedTasks.find((t) => t.id === activeDragId)!.id)
+                            }
+                            sx={{ ml: 1 }}
+                          >
+                            <Edit fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </Box>
                     }
                   />
                 ) : null}
@@ -657,7 +685,18 @@ export const TasksList: React.FC = () => {
                   handleClick(e as unknown as React.MouseEvent<HTMLElement>, task.id);
                 }}
                 actions={
-                  <TaskMenuButton task={task} onClick={(event) => handleClick(event, task.id)} />
+                  <Box sx={{ display: "flex", alignItems: "center" }}>
+                    <TaskMenuButton task={task} onClick={(event) => handleClick(event, task.id)} />
+                    <Tooltip title="Edit Task">
+                      <IconButton
+                        size="small"
+                        onClick={() => handleEditTask(task.id)}
+                        sx={{ ml: 1 }}
+                      >
+                        <Edit fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </Box>
                 }
                 blur={selectedTaskId !== task.id && open && !isMobile}
                 textHighlighter={highlightMatchingText}
